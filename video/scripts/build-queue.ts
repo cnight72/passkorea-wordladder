@@ -3,6 +3,12 @@
  *
  *   npm run queue -- --count=10 --theme=basic                    한국어 단어 → 영어 뜻
  *   npm run queue -- --count=10 --theme=basic --format=category  한국어 문제 → 한국어 보기
+ *   npm run queue -- --count=16 --theme=living --dry             후보만 보고 소진하지 않는다
+ *   npm run queue -- --words=우산,아침,숙소                       고른 단어로만 만든다
+ *
+ * **뽑기만 해도 used.json 에 들어간다.** 그래서 고르려고 넉넉히 뽑으면 쓰지도 않은
+ * 단어가 소진된다(2026-08-27 에 실제로 16개를 날릴 뻔했다). 후보를 볼 때는 --dry 로
+ * 보고, 고른 뒤 --words 로 확정한다.
  *
  * 이미 영상으로 만든 단어는 used.json 에 쌓아두고 다음 배치에서 제외한다.
  * 문항을 새로 쓰는 게 아니라 앱이 이미 쓰고 있는 데이터로 만드는 것이라,
@@ -121,18 +127,41 @@ async function buildVocabQueue(
     .filter((q) => !EXCLUDED_SECTIONS.has(q.entry.section))
     .slice(0, count);
 
-  return questions.map((q) => {
-    const background = backgroundFor(q.entry.section);
-    return {
-      id: `vocab-${q.entry.word}`,
-      word: q.entry.word,
-      choices: q.choices,
-      answerIndex: q.answerIndex,
-      topic: getSection(q.entry.section)?.english ?? q.entry.section,
-      ...(background ? { background } : {}),
-      cta: CTA,
-    };
-  });
+  return questions.map(toShort);
+}
+
+function toShort(q: Awaited<ReturnType<typeof buildVocabQuiz>>[number]): ShortQuestion {
+  const background = backgroundFor(q.entry.section);
+  return {
+    id: `vocab-${q.entry.word}`,
+    word: q.entry.word,
+    choices: q.choices,
+    answerIndex: q.answerIndex,
+    topic: getSection(q.entry.section)?.english ?? q.entry.section,
+    ...(background ? { background } : {}),
+    cta: CTA,
+  };
+}
+
+/**
+ * --words 로 고른 단어만 만든다. 순서도 준 대로 간다.
+ *
+ * 무엇이 잘 되는지 알게 되면서 생겼다 — 2026-08-27 기준 구체적인 일상 명사
+ * (아침 2,074 · 우산 830)가 추상어(언제 121)보다 잘 됐다. 무작위로 뽑아 놓고
+ * 마음에 안 드는 것을 blocklist 로 걷어내는 방식으로는 고르기가 어렵다.
+ */
+async function buildPickedQueue(words: string[]): Promise<ShortQuestion[]> {
+  const all = await loadVocab();
+  const questions = await buildVocabQuiz(all.length, 'all');
+  const byWord = new Map(questions.map((q) => [q.entry.word, q]));
+
+  const missing = words.filter((w) => !byWord.has(w));
+  if (missing.length) {
+    console.error(`어휘에 없는 단어: ${missing.join(', ')}`);
+    process.exit(1);
+  }
+
+  return words.map((w) => toShort(byWord.get(w)!));
 }
 
 /**
@@ -212,6 +241,29 @@ async function buildCategoryQueue(
   return questions;
 }
 
+/**
+ * 정답 위치를 배치 안에서 고르게 편다.
+ *
+ * 무작위로 두면 몰린다 — 2026-08-27 배치는 10편 중 6편이 B 였다. 매일 한 편씩
+ * 올리는 채널이라 시청자가 자리를 학습해버린다.
+ *
+ * 4편씩 묶어 A~D 를 한 번씩 쓰되 묶음 안 순서는 섞는다. `i % 4` 로 돌리면
+ * 고르긴 해도 A·B·C·D 가 반복돼 그것대로 읽힌다.
+ */
+function balanceAnswers<T extends { choices: string[]; answerIndex: number }>(queue: T[]): T[] {
+  const targets: number[] = [];
+  while (targets.length < queue.length) targets.push(...shuffle([0, 1, 2, 3]));
+
+  return queue.map((q, i) => {
+    const target = targets[i];
+    if (target === q.answerIndex || target >= q.choices.length) return q;
+
+    const choices = [...q.choices];
+    [choices[target], choices[q.answerIndex]] = [choices[q.answerIndex], choices[target]];
+    return { ...q, choices, answerIndex: target };
+  });
+}
+
 async function main() {
   const count = Number(arg('count', '10'));
   const theme = arg('theme', 'all');
@@ -227,13 +279,21 @@ async function main() {
     process.exit(1);
   }
 
+  const dry = process.argv.includes('--dry');
+  const picked = arg('words', '')
+    .split(',')
+    .map((w) => w.trim())
+    .filter(Boolean);
+
   const used = loadList('used.json');
   const skip = new Set([...used, ...loadList('blocklist.json')]);
 
-  const queue =
-    format === 'category'
+  const drawn = picked.length
+    ? await buildPickedQueue(picked)
+    : format === 'category'
       ? await buildCategoryQueue(count, skip)
       : await buildVocabQueue(count, theme, skip);
+  const queue = balanceAnswers(drawn);
 
   if (queue.length === 0) {
     console.error(`'${theme}' 주제의 단어를 모두 소진했습니다. video/used.json 을 비우면 다시 돕니다.`);
@@ -243,19 +303,29 @@ async function main() {
     console.log(`남은 단어가 부족해 ${queue.length}편만 뽑았습니다.\n`);
   }
 
-  mkdirSync(OUT_DIR, { recursive: true });
-  writeFileSync(QUEUE_PATH, JSON.stringify(queue, null, 2), 'utf8');
-  for (const q of queue) used.add(q.word);
-  writeFileSync(USED_PATH, JSON.stringify([...used], null, 2), 'utf8');
+  if (!dry) {
+    mkdirSync(OUT_DIR, { recursive: true });
+    writeFileSync(QUEUE_PATH, JSON.stringify(queue, null, 2), 'utf8');
+    for (const q of queue) used.add(q.word);
+    writeFileSync(USED_PATH, JSON.stringify([...used], null, 2), 'utf8');
+  }
 
-  console.log(`대기열 ${queue.length}편 (${format}) → out/queue.json`);
+  console.log(
+    dry
+      ? `후보 ${queue.length}편 (--dry: queue.json 도 used.json 도 건드리지 않았습니다)`
+      : `대기열 ${queue.length}편 (${format}) → out/queue.json`
+  );
   for (const q of queue) {
     console.log(
       'question' in q ? `  ${q.question}  →  ${q.word}` : `  ${q.word} — ${q.choices[q.answerIndex]}`
     );
   }
-  console.log(`\n누적 사용 단어 ${used.size}개 (video/used.json)`);
-  console.log('마음에 안 드는 단어는 video/blocklist.json 에 넣고 다시 뽑으세요.');
+  if (dry) {
+    console.log('\n고른 뒤 --words=단어1,단어2 로 확정하세요.');
+  } else {
+    console.log(`\n누적 사용 단어 ${used.size}개 (video/used.json)`);
+    console.log('마음에 안 드는 단어는 video/blocklist.json 에 넣고 다시 뽑으세요.');
+  }
   if (!queue.some((q) => q.background)) {
     console.log('배경 이미지가 없어 그라데이션으로 렌더됩니다. video/public/backgrounds/ 참고.');
   }
