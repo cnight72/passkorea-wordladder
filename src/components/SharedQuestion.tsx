@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import type { DeepLink } from '../lib/deeplink';
+import type { VocabEntry } from '../data/vocab';
 import { buildQuestionForWord, getSection } from '../data/vocab';
 import { loadQuestionById, getIndustry } from '../data/exams';
 import { addMissed } from '../lib/review';
+import SpeakButton from './SpeakButton';
+import { playWordIfAllowed, stop as stopSpeech } from '../lib/speech';
 
 interface SharedQuestionProps {
   link: DeepLink;
@@ -20,6 +23,8 @@ interface Loaded {
   large: boolean;
   reviewId: string;
   kind: 'vocab' | 'exam';
+  /** 어휘일 때만. 발음 재생에 쓴다 */
+  entry?: VocabEntry;
 }
 
 /**
@@ -47,6 +52,7 @@ const SharedQuestion: React.FC<SharedQuestionProps> = ({ link, onContinue, onHom
           large: true,
           reviewId: `vocab:${q.entry.word}`,
           kind: 'vocab',
+          entry: q.entry,
         };
       }
 
@@ -81,6 +87,14 @@ const SharedQuestion: React.FC<SharedQuestionProps> = ({ link, onContinue, onHom
       cancelled = true;
     };
   }, [link]);
+
+  // 영상에서 들은 발음을 앱에서 한 번 더. 링크를 타고 막 들어온 참이라
+  // 브라우저가 자동 재생을 막을 가능성이 높다 — 그때는 '듣기' 버튼으로 듣는다.
+  useEffect(() => {
+    if (item?.entry) playWordIfAllowed(item.entry);
+  }, [item]);
+
+  useEffect(() => () => stopSpeech(), []);
 
   const answered = selected !== null;
 
@@ -158,6 +172,8 @@ const SharedQuestion: React.FC<SharedQuestionProps> = ({ link, onContinue, onHom
           >
             {item.prompt}
           </p>
+
+          {item.entry && <SpeakButton entry={item.entry} />}
         </div>
 
         <div className="space-y-3 mb-5">
@@ -168,7 +184,9 @@ const SharedQuestion: React.FC<SharedQuestionProps> = ({ link, onContinue, onHom
               disabled={answered}
               className={`w-full text-left px-5 py-4 rounded-lg border-2 font-semibold transition ${choiceStyle(index)}`}
             >
-              <span className="text-gray-500 mr-2">{'①②③④'[index]}</span>
+              {/* 영상과 앱의 보기 표기를 A~D 로 통일한다. 자동판 영상이 A/B/C/D 고
+                  설명란도 'Comment A, B, C or D' 라, 여기만 ①②③④ 면 어긋난다 */}
+              <span className="text-gray-500 mr-2">{String.fromCharCode(65 + index)}.</span>
               {choice}
             </button>
           ))}

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { ThemeId, VocabQuestion } from '../data/vocab';
 import { buildVocabQuiz, getSection, themeOfSection } from '../data/vocab';
 import { addMissed } from '../lib/review';
+import SpeakButton from './SpeakButton';
+import { isMuted, playWordIfAllowed, setMuted, stop as stopSpeech } from '../lib/speech';
 
 /** 한 번에 미리 만들어 두는 문항 수. 다 풀면 다음 묶음을 이어붙인다. */
 const BATCH = 20;
@@ -27,6 +29,7 @@ const VocabQuiz: React.FC<VocabQuizProps> = ({ theme, onGameEnd, onCancel, onSet
   const [correctWords, setCorrectWords] = useState<string[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT);
+  const [muted, setMutedState] = useState(isMuted);
 
   /** 이미 낸 단어. 다음 묶음에서 빼서 같은 문제가 반복되지 않게 한다. */
   const seen = useRef<Set<string>>(new Set());
@@ -73,6 +76,15 @@ const VocabQuiz: React.FC<VocabQuizProps> = ({ theme, onGameEnd, onCancel, onSet
   useEffect(() => {
     if (questions.length > 0 && index >= questions.length - 3) void loadMore();
   }, [index, questions.length, loadMore]);
+
+  // 문제가 바뀌면 한 번 읽어 준다. 첫 문제는 브라우저 자동 재생 차단에 걸릴 수 있는데,
+  // 그때는 조용히 넘어가고 카드의 '듣기' 버튼이 그 자리를 메운다.
+  useEffect(() => {
+    if (question) playWordIfAllowed(question.entry);
+  }, [question]);
+
+  // 화면을 떠날 때 재생 중이면 끊는다
+  useEffect(() => () => stopSpeech(), []);
 
   useEffect(() => {
     if (isAnswered || !question) return;
@@ -176,13 +188,27 @@ const VocabQuiz: React.FC<VocabQuizProps> = ({ theme, onGameEnd, onCancel, onSet
     <div className="min-h-full bg-gradient-to-b from-blue-100 to-white">
       <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white p-4">
         <div className="max-w-2xl mx-auto flex justify-between items-center">
-          <button
-            onClick={onSettings}
-            className="text-2xl leading-none opacity-90 hover:opacity-100 transition"
-            aria-label="Settings"
-          >
-            ⚙
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={onSettings}
+              className="text-2xl leading-none opacity-90 hover:opacity-100 transition"
+              aria-label="Settings"
+            >
+              ⚙
+            </button>
+            <button
+              onClick={() => {
+                const next = !muted;
+                setMuted(next);
+                setMutedState(next);
+              }}
+              className="text-xl leading-none opacity-90 hover:opacity-100 transition"
+              aria-label={muted ? 'Turn pronunciation on' : 'Turn pronunciation off'}
+              title={muted ? '발음 켜기' : '발음 끄기'}
+            >
+              {muted ? '🔇' : '🔊'}
+            </button>
+          </div>
           <div className="text-center">
             <p className="text-xs opacity-90">📊 Score</p>
             <p className="text-xl font-bold">{score.toLocaleString()}</p>
@@ -212,6 +238,8 @@ const VocabQuiz: React.FC<VocabQuizProps> = ({ theme, onGameEnd, onCancel, onSet
           <p className="text-xs text-gray-400 mb-4">이 단어의 뜻은 무엇입니까?</p>
 
           <p className="text-4xl font-bold text-blue-600">{question.entry.word}</p>
+
+          <SpeakButton entry={question.entry} />
 
           {isAnswered && section && (
             <p className="text-xs text-gray-500 mt-4">
