@@ -196,17 +196,22 @@ const VocabQuiz: React.FC<VocabQuizProps> = ({ theme, onGameEnd, onCancel, onSet
             >
               ⚙
             </button>
+            {/* 이모지 하나만 두면 터치 영역이 좁아 옆의 ⚙ 과 헷갈리고, 눌렀는지도
+                알기 어렵다. 글자로 상태를 함께 보여준다. */}
             <button
               onClick={() => {
                 const next = !muted;
                 setMuted(next);
                 setMutedState(next);
               }}
-              className="text-xl leading-none opacity-90 hover:opacity-100 transition"
+              className={`flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition ${
+                muted ? 'bg-white/15 text-blue-100' : 'bg-white/25 text-white'
+              }`}
+              aria-pressed={!muted}
               aria-label={muted ? 'Turn pronunciation on' : 'Turn pronunciation off'}
-              title={muted ? '발음 켜기' : '발음 끄기'}
             >
-              {muted ? '🔇' : '🔊'}
+              <span className="text-base leading-none">{muted ? '🔇' : '🔊'}</span>
+              {muted ? 'OFF' : 'ON'}
             </button>
           </div>
           <div className="text-center">
