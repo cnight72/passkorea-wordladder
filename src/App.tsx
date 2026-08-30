@@ -10,6 +10,7 @@ import Leaderboard from './components/Leaderboard';
 import AboutScreen from './components/AboutScreen';
 import SharedQuestion from './components/SharedQuestion';
 import HangulLesson from './components/HangulLesson';
+import GreetingsLesson from './components/GreetingsLesson';
 import type { DeepLink } from './lib/deeplink';
 import { clearDeepLink, parseDeepLink } from './lib/deeplink';
 import type { IndustryId } from './data/exams';
@@ -28,7 +29,7 @@ type GameScreen =
   | 'leaderboard'
   | 'about'
   | 'shared'
-  | 'hangul';
+  | 'lesson';
 
 /** 쇼츠 링크로 들어왔는지 최초 1회만 판별한다 */
 const initialLink: DeepLink | null = parseDeepLink(window.location.search);
@@ -41,7 +42,7 @@ const initialScreen: GameScreen =
   initialLink?.kind === 'vocabWord' || initialLink?.kind === 'examQuestion'
     ? 'shared'
     : initialLink?.kind === 'lesson'
-      ? 'hangul'
+      ? 'lesson'
       : 'game';
 
 /**
@@ -212,8 +213,14 @@ function App() {
             />
           )}
 
-          {/* 자모를 배우고 나면 그대로 퀴즈로 이어진다. handleHome 이 주소창도 정리한다. */}
-          {currentScreen === 'hangul' && <HangulLesson onBack={handleHome} />}
+          {/* 배우고 나면 그대로 퀴즈로 이어진다. handleHome 이 주소창도 정리한다. */}
+          {currentScreen === 'lesson' && deepLink?.kind === 'lesson' && (
+            deepLink.lesson === 'hangul' ? (
+              <HangulLesson onBack={handleHome} />
+            ) : (
+              <GreetingsLesson onBack={handleHome} />
+            )
+          )}
 
           {currentScreen === 'review' && <ReviewQuiz onDone={handleHome} />}
 

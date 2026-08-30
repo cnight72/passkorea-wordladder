@@ -22,7 +22,11 @@ export type DeepLink =
   | { kind: 'vocabTheme'; theme: string }
   | { kind: 'vocabUnits'; units: number[]; sections: string[] }
   | { kind: 'examIndustry'; industry: string }
-  | { kind: 'lesson'; lesson: 'hangul' };
+  | { kind: 'lesson'; lesson: LessonId };
+
+/** 어휘 퀴즈로 보낼 수 없어 자체 화면을 둔 것들 */
+export type LessonId = 'hangul' | 'greetings';
+const LESSONS: LessonId[] = ['hangul', 'greetings'];
 
 export function parseDeepLink(search: string): DeepLink | null {
   const params = new URLSearchParams(search);
@@ -37,9 +41,12 @@ export function parseDeepLink(search: string): DeepLink | null {
     return null;
   }
 
-  // 지금은 한글 하나뿐이다. 모르는 값으로 들어오면 빈 화면을 보여주는 대신
-  // 링크가 없는 것으로 치고 평소대로 퀴즈를 낸다.
-  if (params.get('lesson') === 'hangul') return { kind: 'lesson', lesson: 'hangul' };
+  // 모르는 값으로 들어오면 빈 화면을 보여주는 대신 링크가 없는 것으로 치고
+  // 평소대로 퀴즈를 낸다.
+  const lesson = params.get('lesson');
+  if (lesson && (LESSONS as string[]).includes(lesson)) {
+    return { kind: 'lesson', lesson: lesson as LessonId };
+  }
 
   // `5,6` 은 단원, `9-2` 는 소단원. 한 파라미터에 섞어 쓸 수 있다 —
   // 보내는 쪽은 "이 범위"라고만 생각하면 되고, 얼마나 좁힐지는 값의 모양으로 정해진다.
