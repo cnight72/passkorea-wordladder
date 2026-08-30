@@ -4,7 +4,13 @@
  *   node scripts/make-app-tts.mjs                    basic+living (1~20과)
  *   node scripts/make-app-tts.mjs --units=01-10      한 묶음만
  *   node scripts/make-app-tts.mjs --units=all        전체 60과
+ *   node scripts/make-app-tts.mjs --themes=health,safety   주제로 고르기
  *   node scripts/make-app-tts.mjs --force            이미 있어도 다시
+ *
+ * `--units` 는 파일 묶음(10과씩) 단위라 주제 하나만 집을 수 없다. 병원·건강은
+ * 21~22과뿐인데 `21-30` 을 부르면 공공기관·한국문화까지 딸려 온다. 레슨에서 쓰는
+ * 주제만 만들고 싶을 때가 있어서 `--themes` 를 두었다. 주제와 단원의 대응은
+ * `src/data/vocab/types.ts` 를 읽는다 — 여기에 다시 적으면 어긋난다.
  *
  * 영상과 같은 목소리(ko-KR-SunHiNeural)를 쓴다. 출력은 **앱의** public/tts/ 이고
  * 영상 파이프라인의 video/public/tts/ 와는 별개다(파일명 규칙도 다르다 —
@@ -46,26 +52,50 @@ const units = unitsArg === 'all' ? ALL_UNITS : unitsArg.split(',');
 const UNSAFE = /[\\/:*?"<>|]/;
 
 /**
- * .ts 를 그대로 import 할 수 없어 `word: '...'` 를 뽑아 쓴다.
+ * .ts 를 그대로 import 할 수 없어 `word` 와 `section` 을 뽑아 쓴다.
  * 데이터 파일이라 형태가 일정하다: { word: '물', english: 'water', section: '1-1' },
  */
-function wordsOf(unit) {
+function entriesOf(unit) {
   const path = join(VOCAB_DIR, `units${unit}.ts`);
   const src = readFileSync(path, 'utf8');
-  return [...src.matchAll(/\bword:\s*'([^']+)'/g)].map((m) => m[1]);
+  return [...src.matchAll(/\bword:\s*'([^']+)',\s*english:\s*'[^']*',\s*section:\s*'(\d+)-\d+'/g)].map(
+    (m) => ({ word: m[1], unit: Number(m[2]) })
+  );
 }
+
+/** `--themes=health,safety` 를 단원 번호 집합으로 바꾼다 */
+function unitsOfThemes(names) {
+  const src = readFileSync(join(VOCAB_DIR, 'types.ts'), 'utf8');
+  const wanted = new Set(names);
+  const found = new Set();
+  const seenIds = [];
+  for (const m of src.matchAll(/id:\s*'([a-z]+)'[^}]*?units:\s*\[([^\]]+)\]/g)) {
+    seenIds.push(m[1]);
+    if (!wanted.has(m[1])) continue;
+    for (const n of m[2].split(',')) found.add(Number(n.trim()));
+  }
+  const unknown = names.filter((n) => !seenIds.includes(n));
+  if (unknown.length) throw new Error(`모르는 주제: ${unknown.join(', ')} (있는 것: ${seenIds.join(', ')})`);
+  return found;
+}
+
+const themesArg = arg('themes', '');
+// 주제로 고를 때는 어느 파일에 들어 있는지 모르니 전부 읽고 단원으로 거른다.
+const readUnits = themesArg ? ALL_UNITS : units;
+const unitFilter = themesArg ? unitsOfThemes(themesArg.split(',').map((s) => s.trim())) : null;
 
 const words = [];
 const seen = new Set();
-for (const unit of units) {
-  for (const w of wordsOf(unit)) {
-    if (seen.has(w)) continue;
-    seen.add(w);
-    if (UNSAFE.test(w)) {
-      console.log(`  건너뜀(파일명 불가): ${w}`);
+for (const unit of readUnits) {
+  for (const e of entriesOf(unit)) {
+    if (unitFilter && !unitFilter.has(e.unit)) continue;
+    if (seen.has(e.word)) continue;
+    seen.add(e.word);
+    if (UNSAFE.test(e.word)) {
+      console.log(`  건너뜀(파일명 불가): ${e.word}`);
       continue;
     }
-    words.push(w);
+    words.push(e.word);
   }
 }
 
@@ -109,7 +139,9 @@ async function speak(word) {
   return 'fail';
 }
 
-console.log(`${words.length}개 대상 (${units.join(', ')}과) → public/tts/`);
+console.log(
+  `${words.length}개 대상 (${themesArg ? `주제 ${themesArg}` : `${units.join(', ')}과`}) → public/tts/`
+);
 
 let made = 0;
 let skipped = 0;

@@ -16,8 +16,25 @@ import { themeOfSection } from '../data/vocab';
 
 const MUTE_KEY = 'passkorea.tts.muted';
 
-/** 발음을 만들어 둔 범위. make-app-tts.mjs 의 기본값(1~20과)과 같아야 한다. */
-const THEMES_WITH_AUDIO = new Set(['basic', 'living']);
+/**
+ * 발음을 만들어 둔 주제. **실제로 `public/tts/` 에 있는 것과 같아야 한다** —
+ * 여기에만 넣으면 눌러도 404 가 나는 버튼이 생긴다.
+ *
+ * 처음에는 1~20과(basic·living)뿐이었다. 2026-08-30 에 마케팅 사이트의 레슨이
+ * 보내는 네 주제를 추가했다. 그 레슨들로 들어온 학습자에게만 소리가 안 나던 것을
+ * 메운 것이다. 나머지(공공기관·한국문화·업종별전문·고용체류)는 레슨에서 아직 쓰지
+ * 않아 만들지 않았다 — 필요해지면
+ * `node scripts/make-app-tts.mjs --themes=public,culture,trade,system` 로 만들고
+ * 여기에 더한다.
+ */
+const THEMES_WITH_AUDIO = new Set([
+  'basic',
+  'living',
+  'health',
+  'workplace',
+  'worksite',
+  'safety',
+]);
 
 let current: HTMLAudioElement | null = null;
 /** `current` 가 어느 파일의 것인지. 같은 것을 또 부르면 다시 받지 않으려고 들고 있는다. */
@@ -104,6 +121,11 @@ export function playWord(word: string): void {
  */
 export function playHangul(text: string): void {
   playFile(`/tts/hangul/${encodeURIComponent(text)}.mp3`);
+}
+
+/** 인사말 발음. 자모와 같은 이유로 폴더를 나눠 둔다(`make-greetings-tts.mjs`). */
+export function playGreeting(text: string): void {
+  playFile(`/tts/greetings/${encodeURIComponent(text)}.mp3`);
 }
 
 /** 문제가 바뀔 때 자동으로 읽어 준다. 음소거면 아무것도 하지 않는다. */
