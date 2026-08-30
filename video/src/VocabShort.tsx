@@ -2,7 +2,7 @@ import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { ShortQuestion } from './schema';
 import { SCENE } from './schema';
-import { Background, ChoiceRow, CommentPrompt, Cta, Header, Sound } from './parts';
+import { Background, ChoiceRow, CommentPrompt, Cta, FollowPrompt, Header, Sound } from './parts';
 import { FONT } from './theme';
 
 /**
@@ -84,7 +84,9 @@ export const VocabShort: React.FC<ShortQuestion> = ({
           ))}
         </div>
 
+        {/* 세 장치가 시간을 나눠 쓴다: 댓글 유도 → (정답) → 팔로우 유도 → 주소 */}
         <CommentPrompt />
+        <FollowPrompt />
         <Cta cta={cta} />
       </AbsoluteFill>
     </AbsoluteFill>

@@ -284,6 +284,56 @@ export const CommentPrompt: React.FC = () => {
   );
 };
 
+/**
+ * 정답이 공개된 뒤부터 하단 CTA 가 올라오기 전까지 뜨는 팔로우 유도.
+ *
+ * **틱톡에서 밖으로 나가는 길이 팔로워 수에 걸려 있다.** 프로필 웹사이트 칸은
+ * 팔로워 1,000명부터 열리고, 자기소개의 주소는 클릭이 안 되며, 영상의 `링크 추가`
+ * 에는 라이브용 항목뿐이고, 비즈니스 인증도 웹사이트 링크를 주지 않는다
+ * (2026-08-30 에 네 경로를 모두 확인했다). 그래서 지금 틱톡 조회 4,600 에
+ * 클릭 가능한 경로가 하나도 없다.
+ *
+ * 그런데 **팔로우를 요청한 적이 한 번도 없었다.** 13명(8/21)에서 60명(8/30)까지는
+ * 요청 없이 온 숫자다. 해금 조건을 직접 겨냥하는 한 줄이 빠져 있던 것이다.
+ *
+ * 화살표 이모지는 쓰지 않는다. 팔로우 버튼 위치가 틱톡(오른쪽)과 유튜브(아래)에서
+ * 달라, 한쪽에서 맞으면 다른 쪽에서는 엉뚱한 곳을 가리킨다.
+ */
+export const FollowPrompt: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+
+  if (frame < SCENE.reveal || frame >= SCENE.cta) return null;
+
+  const enter = spring({ frame: frame - SCENE.reveal, fps, config: { damping: 200 } });
+  // 댓글 유도와 같은 방식으로, 다음 화면이 올라오기 전에 미리 걷어낸다
+  const fade = interpolate(frame, [SCENE.cta - 15, SCENE.cta], [1, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  return (
+    <div style={{ textAlign: 'center', marginTop: 10, opacity: enter * fade }}>
+      <div
+        style={{
+          display: 'inline-block',
+          padding: '16px 38px',
+          borderRadius: 999,
+          // 흰 알약에 브랜드색 글자. 처음에 파란 알약으로 했더니 배경이 브랜드
+          // 그라데이션일 때 그대로 묻혔다. 배경 사진이 있는 편은 어둡고 없는 편은
+          // 파랗기 때문에, 양쪽에서 다 살아나는 색은 흰색뿐이다.
+          background: '#ffffff',
+          color: COLOR.brand,
+          fontSize: 34,
+          fontWeight: 800,
+        }}
+      >
+        ＋ Follow for a word a day
+      </div>
+    </div>
+  );
+};
+
 /** 하단 CTA */
 export const Cta: React.FC<{ cta: string }> = ({ cta }) => {
   const frame = useCurrentFrame();
