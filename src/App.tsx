@@ -9,6 +9,7 @@ import ResultScreen from './components/ResultScreen';
 import Leaderboard from './components/Leaderboard';
 import AboutScreen from './components/AboutScreen';
 import SharedQuestion from './components/SharedQuestion';
+import HangulLesson from './components/HangulLesson';
 import type { DeepLink } from './lib/deeplink';
 import { clearDeepLink, parseDeepLink } from './lib/deeplink';
 import type { IndustryId } from './data/exams';
@@ -18,7 +19,15 @@ import { reviewCount } from './lib/review';
 import { submitScore } from './lib/leaderboard';
 
 /** 'settings'는 예전 홈 화면. 이름·국가·주제를 바꿀 때만 들어간다. */
-type GameScreen = 'settings' | 'game' | 'review' | 'result' | 'leaderboard' | 'about' | 'shared';
+type GameScreen =
+  | 'settings'
+  | 'game'
+  | 'review'
+  | 'result'
+  | 'leaderboard'
+  | 'about'
+  | 'shared'
+  | 'hangul';
 
 /** 쇼츠 링크로 들어왔는지 최초 1회만 판별한다 */
 const initialLink: DeepLink | null = parseDeepLink(window.location.search);
@@ -28,7 +37,11 @@ const initialLink: DeepLink | null = parseDeepLink(window.location.search);
  * 심심풀이로 들어온 사람에게 설정부터 요구하면 첫 문제를 보기 전에 나간다.
  */
 const initialScreen: GameScreen =
-  initialLink?.kind === 'vocabWord' || initialLink?.kind === 'examQuestion' ? 'shared' : 'game';
+  initialLink?.kind === 'vocabWord' || initialLink?.kind === 'examQuestion'
+    ? 'shared'
+    : initialLink?.kind === 'lesson'
+      ? 'hangul'
+      : 'game';
 
 /**
  * 주제를 지정하지 않고 들어오면 기초 생활(1~10과)부터 낸다.
@@ -167,6 +180,9 @@ function App() {
               onHome={handleHome}
             />
           )}
+
+          {/* 자모를 배우고 나면 그대로 퀴즈로 이어진다. handleHome 이 주소창도 정리한다. */}
+          {currentScreen === 'hangul' && <HangulLesson onBack={handleHome} />}
 
           {currentScreen === 'review' && <ReviewQuiz onDone={handleHome} />}
 

@@ -5,12 +5,18 @@
  *   ?q=exam:machinery-12   직무 한 문항
  *   ?theme=safety          해당 주제로 어휘 퀴즈 시작
  *   ?industry=machinery    해당 업종으로 직무 퀴즈 시작
+ *   ?lesson=hangul         한글 자모 학습 화면
+ *
+ * `lesson` 은 마케팅 사이트(pass-korea.com)의 레슨 카드에서 들어오는 자리다.
+ * 어휘 퀴즈로 보낼 수 없는 항목이라 별도 화면이 필요했다 — 자모를 모르는
+ * 사람에게 4지선다를 내밀면 찍기밖에 안 된다.
  */
 export type DeepLink =
   | { kind: 'vocabWord'; word: string }
   | { kind: 'examQuestion'; id: string }
   | { kind: 'vocabTheme'; theme: string }
-  | { kind: 'examIndustry'; industry: string };
+  | { kind: 'examIndustry'; industry: string }
+  | { kind: 'lesson'; lesson: 'hangul' };
 
 export function parseDeepLink(search: string): DeepLink | null {
   const params = new URLSearchParams(search);
@@ -24,6 +30,10 @@ export function parseDeepLink(search: string): DeepLink | null {
     if (kind === 'exam') return { kind: 'examQuestion', id: value };
     return null;
   }
+
+  // 지금은 한글 하나뿐이다. 모르는 값으로 들어오면 빈 화면을 보여주는 대신
+  // 링크가 없는 것으로 치고 평소대로 퀴즈를 낸다.
+  if (params.get('lesson') === 'hangul') return { kind: 'lesson', lesson: 'hangul' };
 
   const theme = params.get('theme');
   if (theme) return { kind: 'vocabTheme', theme };
@@ -50,6 +60,9 @@ export function buildShareUrl(link: DeepLink, origin = window.location.origin): 
       break;
     case 'examIndustry':
       url.searchParams.set('industry', link.industry);
+      break;
+    case 'lesson':
+      url.searchParams.set('lesson', link.lesson);
       break;
   }
 

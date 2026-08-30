@@ -20,6 +20,8 @@ const MUTE_KEY = 'passkorea.tts.muted';
 const THEMES_WITH_AUDIO = new Set(['basic', 'living']);
 
 let current: HTMLAudioElement | null = null;
+/** `current` 가 어느 파일의 것인지. 같은 것을 또 부르면 다시 받지 않으려고 들고 있는다. */
+let currentSrc: string | null = null;
 
 export function hasAudio(entry: VocabEntry): boolean {
   const theme = themeOfSection(entry.section)?.id;
@@ -47,6 +49,42 @@ export function setMuted(muted: boolean): void {
 export function stop(): void {
   current?.pause();
   current = null;
+  currentSrc = null;
+}
+
+/**
+ * 같은 파일이면 이미 받아 둔 것을 다시 쓴다.
+ *
+ * 문제가 뜰 때 자동 재생을 시도하고 그것이 막혀도 **파일은 이미 내려받아져 있다.**
+ * 그런데 버튼을 눌렀을 때 새로 만들면 그 다운로드를 버리고 처음부터 다시 받는다.
+ * 한국에서는 왕복이 짧아 티가 안 나지만 회선이 느린 곳에서는 눌러도 소리가
+ * 늦게 난다 — 자매 사이트에서 인도 현지 검수로 실제로 보고받은 증상이다.
+ */
+function playFile(src: string): void {
+  try {
+    if (current && currentSrc === src) {
+      current.pause();
+      try {
+        current.currentTime = 0;
+      } catch {
+        // 메타데이터가 아직 안 왔으면 되감을 수 없다. 그대로 재생한다.
+      }
+      void current.play().catch(() => {});
+      return;
+    }
+
+    stop();
+    const audio = new Audio(src);
+    // 자동 재생이 막히더라도 파일은 미리 받아 둔다. 버튼을 누르는 순간 나야 한다.
+    audio.preload = 'auto';
+    current = audio;
+    currentSrc = src;
+    void audio.play().catch(() => {
+      // 자동 재생 차단, 404 둘 다 여기로 온다. 소리가 없을 뿐 퀴즈는 그대로 돈다.
+    });
+  } catch {
+    // Audio 를 못 만드는 환경
+  }
 }
 
 /**
@@ -54,16 +92,18 @@ export function stop(): void {
  * 파일이 없거나 브라우저가 막으면 조용히 넘어간다.
  */
 export function playWord(word: string): void {
-  try {
-    stop();
-    const audio = new Audio(`/tts/${encodeURIComponent(word)}.mp3`);
-    current = audio;
-    void audio.play().catch(() => {
-      // 자동 재생 차단, 404 둘 다 여기로 온다. 소리가 없을 뿐 퀴즈는 그대로 돈다.
-    });
-  } catch {
-    // Audio 를 못 만드는 환경
-  }
+  playFile(`/tts/${encodeURIComponent(word)}.mp3`);
+}
+
+/**
+ * 한글 학습용 글자·자모 이름 발음.
+ *
+ * 어휘 발음과 폴더를 나눠 둔다. `그`·`이`·`시` 처럼 낱말과 겹치는 글자가 있는데,
+ * 같은 폴더에 두면 어느 쪽 파일인지 알 수 없고 한쪽을 지우면 다른 쪽이 조용히
+ * 깨진다. 만드는 스크립트도 다르다(`make-hangul-tts.mjs`).
+ */
+export function playHangul(text: string): void {
+  playFile(`/tts/hangul/${encodeURIComponent(text)}.mp3`);
 }
 
 /** 문제가 바뀔 때 자동으로 읽어 준다. 음소거면 아무것도 하지 않는다. */
