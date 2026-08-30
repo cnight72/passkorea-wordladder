@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { ThemeId, VocabQuestion } from '../data/vocab';
+import type { ThemeId, VocabQuestion, VocabScope } from '../data/vocab';
 import { buildVocabQuiz, getSection, themeOfSection } from '../data/vocab';
 import { addMissed } from '../lib/review';
 import SpeakButton from './SpeakButton';
@@ -11,7 +11,14 @@ const BATCH = 20;
 const TIME_LIMIT = 15;
 
 interface VocabQuizProps {
-  theme: ThemeId | 'all';
+  /**
+   * 주제 또는 단원 목록.
+   *
+   * **객체로 넘길 때는 호출하는 쪽에서 참조를 고정해야 한다.** 아래 훅들이 이 값의
+   * 동일성으로 다시 시작할지를 판단해서, 렌더마다 새 객체를 만들면 퀴즈가 끝없이
+   * 처음으로 돌아간다.
+   */
+  scope: ThemeId | 'all' | VocabScope;
   /** 푼 만큼 점수를 남기고 끝낸다 */
   onGameEnd: (score: number, correctWords: string[]) => void;
   /** 한 문제도 풀지 않고 나갈 때 */
@@ -19,7 +26,7 @@ interface VocabQuizProps {
   onSettings: () => void;
 }
 
-const VocabQuiz: React.FC<VocabQuizProps> = ({ theme, onGameEnd, onCancel, onSettings }) => {
+const VocabQuiz: React.FC<VocabQuizProps> = ({ scope, onGameEnd, onCancel, onSettings }) => {
   const [questions, setQuestions] = useState<VocabQuestion[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -46,11 +53,11 @@ const VocabQuiz: React.FC<VocabQuizProps> = ({ theme, onGameEnd, onCancel, onSet
     loading.current = true;
 
     try {
-      let next = await buildVocabQuiz(BATCH, theme, seen.current);
+      let next = await buildVocabQuiz(BATCH, scope, seen.current);
       if (next.length === 0) {
-        // 주제의 단어를 한 바퀴 다 돌았으면 다시 처음부터
+        // 범위 안의 단어를 한 바퀴 다 돌았으면 다시 처음부터
         seen.current.clear();
-        next = await buildVocabQuiz(BATCH, theme);
+        next = await buildVocabQuiz(BATCH, scope);
       }
       next.forEach((q) => seen.current.add(q.entry.word));
       setQuestions((prev) => [...prev, ...next]);
@@ -59,9 +66,9 @@ const VocabQuiz: React.FC<VocabQuizProps> = ({ theme, onGameEnd, onCancel, onSet
     } finally {
       loading.current = false;
     }
-  }, [theme]);
+  }, [scope]);
 
-  // 주제가 바뀌면 처음부터 다시 시작
+  // 범위가 바뀌면 처음부터 다시 시작
   useEffect(() => {
     seen.current.clear();
     recorded.current.clear();
@@ -70,7 +77,7 @@ const VocabQuiz: React.FC<VocabQuizProps> = ({ theme, onGameEnd, onCancel, onSet
     setSelected(null);
     setTimeLeft(TIME_LIMIT);
     void loadMore();
-  }, [theme, loadMore]);
+  }, [scope, loadMore]);
 
   // 남은 문항이 얼마 없으면 미리 더 받아둔다
   useEffect(() => {

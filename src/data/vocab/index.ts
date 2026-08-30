@@ -47,6 +47,38 @@ function filterByTheme(all: VocabEntry[], themeId: ThemeId | 'all'): VocabEntry[
   return all.filter((e) => themeOfSection(e.section)?.id === themeId);
 }
 
+/**
+ * 퀴즈를 낼 범위.
+ *
+ * 주제는 10개뿐이고 하나가 최대 12개 단원을 묶는다. 마케팅 사이트의 레슨은 그보다
+ * 잘게 나뉘어 있어서(`날짜와 시간`, `교통`) 주제로 보내면 엉뚱한 단어가 나온다 —
+ * `기초 생활`(1~10과)로 보낸 `인사` 레슨에서 날짜 문제가 나온 적이 있다.
+ *
+ * 단원(`12`)과 소단원(`9-2`)을 함께 받는다. 단원도 넓을 때가 있어서다 — 9과는
+ * 앞쪽이 음식이고 숫자는 `9-2` 에만 있다. `숫자 세기` 레슨을 9과로 보내면 절반이
+ * 비빔밥·라면으로 나온다. 둘 중 하나라도 걸리면 포함한다.
+ */
+export type VocabScope =
+  | { kind: 'theme'; theme: ThemeId | 'all' }
+  | { kind: 'units'; units: number[]; sections: string[] };
+
+/**
+ * 범위를 문자열(주제)로도, 객체로도 받는다.
+ *
+ * 문자열을 남겨 둔 것은 영상 파이프라인(`video/scripts/build-queue.ts`)이 이 함수를
+ * 그대로 쓰기 때문이다. 앱과 같은 함수로 문항을 만드는 것이 그 구조의 핵심이라
+ * 시그니처를 깨지 않는다.
+ */
+function filterByScope(all: VocabEntry[], scope: ThemeId | 'all' | VocabScope): VocabEntry[] {
+  if (typeof scope === 'string') return filterByTheme(all, scope);
+  if (scope.kind === 'units') {
+    const units = new Set(scope.units);
+    const sections = new Set(scope.sections);
+    return all.filter((e) => sections.has(e.section) || units.has(unitOf(e.section)));
+  }
+  return filterByTheme(all, scope.theme);
+}
+
 /** 어휘가 실제로 들어 있는 주제만 (교재 1권은 아직 미입력) */
 export const AVAILABLE_THEMES: Array<Theme & { count: number }> = THEMES.map((t) => ({
   ...t,
@@ -112,11 +144,11 @@ function pickDistractors(all: VocabEntry[], entry: VocabEntry): string[] {
  */
 export async function buildVocabQuiz(
   count: number,
-  themeId: ThemeId | 'all',
+  scope: ThemeId | 'all' | VocabScope,
   exclude?: ReadonlySet<string>
 ): Promise<VocabQuestion[]> {
   const all = await loadVocab();
-  const themed = filterByTheme(all, themeId);
+  const themed = filterByScope(all, scope);
   const pool = exclude?.size ? themed.filter((e) => !exclude.has(e.word)) : themed;
   const selected = shuffle(pool).slice(0, Math.min(count, pool.length));
 

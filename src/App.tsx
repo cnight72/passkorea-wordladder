@@ -1,5 +1,5 @@
 import './App.css';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import WordChainHome from './components/WordChainHome';
 import type { GameMode } from './components/WordChainHome';
 import VocabQuiz from './components/VocabQuiz';
@@ -13,6 +13,7 @@ import HangulLesson from './components/HangulLesson';
 import type { DeepLink } from './lib/deeplink';
 import { clearDeepLink, parseDeepLink } from './lib/deeplink';
 import type { IndustryId } from './data/exams';
+import type { VocabScope } from './data/vocab';
 import type { Profile } from './lib/storage';
 import { loadProfile, saveProfile } from './lib/storage';
 import { reviewCount } from './lib/review';
@@ -55,6 +56,18 @@ const initialMode: GameMode =
       ? { kind: 'exam', industry: initialLink.industry as IndustryId }
       : { kind: 'vocab', theme: 'basic' };
 
+/**
+ * 단원으로 지정해 들어왔을 때만 값이 있다.
+ *
+ * 주제(`mode.theme`)와 나란히 두지 않고 따로 들고 있는다. 홈 화면은 주제만 고르게
+ * 되어 있어서 `GameMode` 에 단원을 넣으면 그 화면까지 손봐야 하는데, 단원 링크는
+ * 바깥에서 들어올 때만 쓰는 것이라 굳이 그럴 필요가 없다.
+ */
+const initialUnits: { units: number[]; sections: string[] } | null =
+  initialLink?.kind === 'vocabUnits'
+    ? { units: initialLink.units, sections: initialLink.sections }
+    : null;
+
 function App() {
   const [deepLink] = useState<DeepLink | null>(initialLink);
   const [currentScreen, setCurrentScreen] = useState<GameScreen>(initialScreen);
@@ -62,6 +75,21 @@ function App() {
   const [profile, setProfile] = useState<Profile>(() => loadProfile());
   const [isNewBest, setIsNewBest] = useState(false);
   const [mode, setMode] = useState<GameMode>(initialMode);
+  const [unitScope, setUnitScope] = useState<{ units: number[]; sections: string[] } | null>(
+    initialUnits
+  );
+
+  /**
+   * 퀴즈에 넘길 범위. **참조를 고정해야 한다** — 렌더마다 새 객체를 만들면
+   * VocabQuiz 가 범위가 바뀐 줄 알고 문항을 처음부터 다시 만든다.
+   */
+  const vocabScope = useMemo<VocabScope>(
+    () =>
+      unitScope
+        ? { kind: 'units', units: unitScope.units, sections: unitScope.sections }
+        : { kind: 'theme', theme: mode.kind === 'vocab' ? mode.theme : 'all' },
+    [unitScope, mode]
+  );
   // 설정 화면에 들어올 때마다 다시 세도록 화면 전환을 의존성으로 삼는다
   const pendingReviews = currentScreen === 'settings' ? reviewCount() : 0;
 
@@ -74,6 +102,9 @@ function App() {
     // 이름은 비워둘 수 있다. 리더보드에 올릴 때만 필요하다.
     persist({ ...profile, playerName: name.trim(), countryCode: country });
     setMode(selectedMode);
+    // 홈에서 주제를 골랐으면 링크로 들어올 때 잡힌 단원 제한을 푼다.
+    // 안 풀면 주제를 바꿔도 계속 같은 단원만 나온다.
+    setUnitScope(null);
     setCurrentScreen('game');
   };
 
@@ -157,7 +188,7 @@ function App() {
 
           {currentScreen === 'game' && mode.kind === 'vocab' && (
             <VocabQuiz
-              theme={mode.theme}
+              scope={vocabScope}
               onGameEnd={handleGameEnd}
               onCancel={handleSettings}
               onSettings={handleSettings}
