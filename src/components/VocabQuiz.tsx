@@ -20,13 +20,15 @@ interface VocabQuizProps {
    */
   scope: ThemeId | 'all' | VocabScope;
   /** 푼 만큼 점수를 남기고 끝낸다 */
-  onGameEnd: (score: number, correctWords: string[]) => void;
+  onGameEnd: (score: number, correctWords: string[], answered: number) => void;
+  /** 이 시도에서 첫 답안을 제출했을 때 (quiz_start 계측용) */
+  onFirstAnswer?: () => void;
   /** 한 문제도 풀지 않고 나갈 때 */
   onCancel: () => void;
   onSettings: () => void;
 }
 
-const VocabQuiz: React.FC<VocabQuizProps> = ({ scope, onGameEnd, onCancel, onSettings }) => {
+const VocabQuiz: React.FC<VocabQuizProps> = ({ scope, onGameEnd, onFirstAnswer, onCancel, onSettings }) => {
   const [questions, setQuestions] = useState<VocabQuestion[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -130,6 +132,7 @@ const VocabQuiz: React.FC<VocabQuizProps> = ({ scope, onGameEnd, onCancel, onSet
 
   const handleAnswer = (choiceIndex: number) => {
     if (isAnswered || !question) return;
+    if (answered === 0) onFirstAnswer?.();
     setSelected(choiceIndex);
     setAnswered((prev) => prev + 1);
 
@@ -148,7 +151,7 @@ const VocabQuiz: React.FC<VocabQuizProps> = ({ scope, onGameEnd, onCancel, onSet
 
   /** 언제 그만둬도 그때까지 푼 만큼 점수가 남는다 */
   const handleStop = () => {
-    if (answered > 0) onGameEnd(score, correctWords);
+    if (answered > 0) onGameEnd(score, correctWords, answered);
     else onCancel();
   };
 

@@ -84,12 +84,12 @@ const GreetingsLesson: React.FC<GreetingsLessonProps> = ({ onBack }) => {
           <h2 className="font-bold text-amber-900 mb-1">These are not in the quiz</h2>
           <p className="text-xs text-amber-800 mb-3">퀴즈에는 나오지 않습니다</p>
           <p className="text-sm text-gray-800">
-            The word quiz is built from the official EPS-TOPIK textbook, which does not
+            The word quiz focuses on exam vocabulary, which does not
             include greetings. These phrases were written for this page, so you will not
             meet them in the quiz.
           </p>
           <p className="text-xs text-gray-600 mt-2">
-            어휘 퀴즈는 EPS-TOPIK 표준교재에서 만든 것이라 인사말이 들어 있지 않습니다.
+            어휘 퀴즈는 시험 어휘 중심이라 인사말이 들어 있지 않습니다.
             이 문장들은 이 화면을 위해 따로 쓴 것입니다.
           </p>
         </section>

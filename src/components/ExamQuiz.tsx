@@ -9,7 +9,9 @@ const TIME_LIMIT = 40;
 interface ExamQuizProps {
   industry: IndustryId;
   /** 푼 만큼 점수를 남기고 끝낸다 */
-  onGameEnd: (score: number, correctLabels: string[]) => void;
+  onGameEnd: (score: number, correctLabels: string[], answered: number) => void;
+  /** 이 시도에서 첫 답안을 제출했을 때 (quiz_start 계측용) */
+  onFirstAnswer?: () => void;
   onCancel: () => void;
   onSettings: () => void;
 }
@@ -23,7 +25,7 @@ function shuffle(pool: ExamQuestion[]): ExamQuestion[] {
   return shuffled;
 }
 
-const ExamQuiz: React.FC<ExamQuizProps> = ({ industry, onGameEnd, onCancel, onSettings }) => {
+const ExamQuiz: React.FC<ExamQuizProps> = ({ industry, onGameEnd, onFirstAnswer, onCancel, onSettings }) => {
   const [questions, setQuestions] = useState<ExamQuestion[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -98,6 +100,7 @@ const ExamQuiz: React.FC<ExamQuizProps> = ({ industry, onGameEnd, onCancel, onSe
 
   const handleAnswer = (choiceIndex: number) => {
     if (isAnswered || !question) return;
+    if (answered === 0) onFirstAnswer?.();
     setSelected(choiceIndex);
     setAnswered((prev) => prev + 1);
 
@@ -123,7 +126,7 @@ const ExamQuiz: React.FC<ExamQuizProps> = ({ industry, onGameEnd, onCancel, onSe
 
   /** 언제 그만둬도 그때까지 푼 만큼 점수가 남는다 */
   const handleStop = () => {
-    if (answered > 0) onGameEnd(score, correctLabels);
+    if (answered > 0) onGameEnd(score, correctLabels, answered);
     else onCancel();
   };
 

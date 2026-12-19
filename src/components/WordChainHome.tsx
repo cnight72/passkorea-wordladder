@@ -68,10 +68,10 @@ const WordChainHome: React.FC<WordChainHomeProps> = ({
         <div className="bg-amber-50 border-2 border-amber-300 rounded-lg p-5 mb-6">
           <p className="text-2xl text-center mb-2">🎯</p>
           <p className="text-sm text-gray-800 font-semibold text-center">
-            Study with the official Standard Korean Textbook and past exam questions.
+            Practice EPS-TOPIK vocabulary and job-skills questions in the exam format.
           </p>
           <p className="text-xs text-gray-600 text-center mt-1">
-            EPS-TOPIK 표준교재 어휘와 공개문제로 학습합니다.
+            EPS-TOPIK 어휘와 직무 문항을 시험 형식으로 연습합니다.
           </p>
 
           <div className="border-t border-amber-200 my-3"></div>
