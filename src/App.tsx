@@ -1,5 +1,5 @@
 import './App.css';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import WordChainHome from './components/WordChainHome';
 import type { GameMode } from './components/WordChainHome';
 import VocabQuiz from './components/VocabQuiz';
@@ -19,6 +19,7 @@ import type { Profile } from './lib/storage';
 import { loadProfile, saveProfile } from './lib/storage';
 import { reviewCount } from './lib/review';
 import { submitScore } from './lib/leaderboard';
+import { trackEvent } from './lib/analytics';
 
 /** 'settings'는 예전 홈 화면. 이름·국가·주제를 바꿀 때만 들어간다. */
 type GameScreen =
@@ -94,6 +95,31 @@ function App() {
   // 설정 화면에 들어올 때마다 다시 세도록 화면 전환을 의존성으로 삼는다
   const pendingReviews = currentScreen === 'settings' ? reviewCount() : 0;
 
+  /**
+   * 이벤트 정의 (2026-12-19 보완, 다른 AI 참고의견 반영):
+   * - game_view: 앱 첫 진입(노출). 퀴즈 시작이 아니다.
+   * - quiz_start: 한 시도에서 첫 답안을 제출한 시점. attempt로 시도 구분.
+   * - quiz_retry: 다시하기/설정에서 새 시도를 여는 클릭 (새 학습자가 아님).
+   * - quiz_complete: 무한 모드라 마지막 문항이 없으므로, 1문항 이상 답한 뒤
+   *   종료해 결과 화면에 도달한 시점. answered로 푼 문항 수를 함께 남긴다.
+   */
+  const attemptRef = useRef(0);
+
+  useEffect(() => {
+    trackEvent('game_view', { app: 'game', entry: initialScreen, mode: initialMode.kind });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleFirstAnswer = () => {
+    attemptRef.current += 1;
+    trackEvent('quiz_start', {
+      app: 'game',
+      mode: mode.kind,
+      attempt: attemptRef.current,
+      is_retry: attemptRef.current > 1,
+    });
+  };
+
   const persist = (next: Profile) => {
     setProfile(next);
     saveProfile(next);
@@ -106,10 +132,13 @@ function App() {
     // 홈에서 주제를 골랐으면 링크로 들어올 때 잡힌 단원 제한을 푼다.
     // 안 풀면 주제를 바꿔도 계속 같은 단원만 나온다.
     setUnitScope(null);
+    if (attemptRef.current > 0) {
+      trackEvent('quiz_retry', { app: 'game', mode: selectedMode.kind, via: 'settings' });
+    }
     setCurrentScreen('game');
   };
 
-  const handleGameEnd = (score: number, words: string[]) => {
+  const handleGameEnd = (score: number, words: string[], answered: number) => {
     const beatsBest = score > profile.bestScore;
     const next: Profile = {
       ...profile,
@@ -117,6 +146,14 @@ function App() {
       gamesPlayed: profile.gamesPlayed + 1,
     };
 
+    trackEvent('quiz_complete', {
+      app: 'game',
+      score,
+      correct: words.length,
+      answered,
+      mode: mode.kind,
+      attempt: attemptRef.current,
+    });
     setGameResult({ score, words });
     setIsNewBest(beatsBest);
     persist(next);
@@ -127,6 +164,7 @@ function App() {
   };
 
   const handlePlayAgain = () => {
+    trackEvent('quiz_retry', { app: 'game', mode: mode.kind, via: 'play_again' });
     setGameResult(null);
     setIsNewBest(false);
     setCurrentScreen('game');
@@ -190,6 +228,7 @@ function App() {
           {currentScreen === 'game' && mode.kind === 'vocab' && (
             <VocabQuiz
               scope={vocabScope}
+              onFirstAnswer={handleFirstAnswer}
               onGameEnd={handleGameEnd}
               onCancel={handleSettings}
               onSettings={handleSettings}
@@ -199,6 +238,7 @@ function App() {
           {currentScreen === 'game' && mode.kind === 'exam' && (
             <ExamQuiz
               industry={mode.industry}
+              onFirstAnswer={handleFirstAnswer}
               onGameEnd={handleGameEnd}
               onCancel={handleSettings}
               onSettings={handleSettings}

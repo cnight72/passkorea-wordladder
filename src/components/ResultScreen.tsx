@@ -1,5 +1,6 @@
 import { COUNTRIES } from '../data/countries';
 import MockTestCta from './MockTestCta';
+import { trackEvent } from '../lib/analytics';
 
 interface ResultScreenProps {
   score: number;
@@ -107,6 +108,26 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
           <MockTestCta />
         </div>
 
+        <div className="bg-amber-50 border-2 border-amber-200 rounded-lg p-5 mb-6 text-center">
+          <p className="text-3xl mb-2">🎧</p>
+          <p className="text-sm font-bold text-amber-900">
+            Listening practice &amp; AI analysis are coming
+          </p>
+          <p className="text-xs text-gray-600 mb-4">
+            듣기 연습과 AI 분석이 준비 중입니다. 출시 알림을 받으세요.
+          </p>
+          <a
+            href="https://pass-korea.com/contact?from=game-result"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackEvent('premium_waitlist_click', { app: 'game', placement: 'result' })}
+            className="block w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-4 rounded-lg transition"
+          >
+            NOTIFY ME →
+            <span className="block text-xs font-normal text-amber-100">출시 알림 받기</span>
+          </a>
+        </div>
+
         {!hasName && (
           <div className="bg-purple-50 border-2 border-purple-300 rounded-lg p-5 mb-6 text-center">
             <p className="text-3xl mb-2">🏆</p>
@@ -143,6 +164,25 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
             <span className="block text-xs font-normal text-purple-100">리더보드</span>
           </button>
 
+          <p className="text-center text-xs text-gray-400 py-1">
+            <a
+              href="https://pass-korea.com/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              Privacy Policy
+            </a>
+            {' · '}
+            <a
+              href="https://pass-korea.com/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              Terms of Use
+            </a>
+          </p>
           <button
             onClick={onHome}
             className="w-full bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-lg transition"
